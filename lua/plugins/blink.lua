@@ -5,13 +5,37 @@ return {
       keymap = {
         ["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
       },
+      completion = {
+        trigger = {
+          show_on_blocked_trigger_characters = function()
+            if require("config.sql").in_sql() then
+              local col = vim.api.nvim_win_get_cursor(0)[2]
+              local word = vim.api.nvim_get_current_line():sub(1, col):lower():match("(%a+)%s$")
+              local words = { "from", "join", "update", "into", "where", "on", "and", "or", "set", "having" }
+              if vim.tbl_contains(words, word) then
+                return { "\n", "\t" }
+              end
+            end
+            return { " ", "\n", "\t" }
+          end,
+        },
+      },
       sources = {
+        providers = {
+          go_sql = { name = "PostgreSQL", module = "config.sql_source" },
+        },
         per_filetype = {
-          go = { "lsp", "snippets" },
+          go = function()
+            return require("config.sql").in_sql() and { "go_sql" } or { "lsp", "snippets" }
+          end,
         },
       },
       fuzzy = {
         sorts = function()
+          if require("config.sql").in_sql() then
+            -- Сначала колонки (или таблицы после FROM/JOIN), затем качество совпадения.
+            return { "sort_text", "exact", "score", "label" }
+          end
           -- gopls учитывает тип аргумента и поля структуры при ранжировании.
           if vim.bo.filetype == "go" then
             return {
