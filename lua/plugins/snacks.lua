@@ -2,11 +2,11 @@ return {
   "folke/snacks.nvim",
   opts = {
     picker = {
-      hidden = true,
+      hidden = false,
       sources = {
         explorer = {
-          hidden = true,
-          ignored = true,
+          hidden = false,
+          ignored = false,
         },
       },
     },
