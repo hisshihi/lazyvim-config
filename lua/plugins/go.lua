@@ -91,7 +91,19 @@ return {
     keys = {
       { "<leader>cj", "<cmd>GoTagAdd json<cr>", ft = "go", desc = "Go: add json tags" },
       { "<leader>cJ", "<cmd>GoTagRm json<cr>", ft = "go", desc = "Go: remove json tags" },
-      { "<leader>ce", "<cmd>GoIfErr<cr>", ft = "go", desc = "Go: if err != nil" },
+      {
+        "<leader>ce",
+        function()
+          local ok, err = pcall(function()
+            vim.cmd("GoIfErr")
+          end)
+          if not ok then
+            vim.notify("GoIfErr: ошибка генерации или некорректный контекст", vim.log.levels.WARN)
+          end
+        end,
+        ft = "go",
+        desc = "Go: if err != nil",
+      },
       { "<leader>cI", ":GoImpl ", ft = "go", desc = "Go: implement interface" },
       { "<leader>cG", "<cmd>GoTestAdd<cr>", ft = "go", desc = "Go: generate test for func" },
     },

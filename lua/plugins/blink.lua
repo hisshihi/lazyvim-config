@@ -4,6 +4,10 @@ return {
     opts = {
       keymap = {
         ["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
+        ["<CR>"] = { "accept", "fallback" },
+        ["<Tab>"] = { "snippet_forward", "fallback" },
+        ["<S-Tab>"] = { "snippet_backward", "fallback" },
+        ["<C-y>"] = { "accept", "fallback" },
       },
       completion = {
         trigger = {
@@ -20,6 +24,7 @@ return {
           end,
         },
       },
+      debounce = { wait_ms = 75 },
       sources = {
         providers = {
           go_sql = { name = "PostgreSQL", module = "config.sql_source" },
@@ -29,6 +34,10 @@ return {
             return require("config.sql").in_sql() and { "go_sql" } or { "lsp", "snippets" }
           end,
         },
+      },
+      accept = {
+        create_undo_point = true,
+        auto_brackets = { enabled = true },
       },
       fuzzy = {
         sorts = function()
