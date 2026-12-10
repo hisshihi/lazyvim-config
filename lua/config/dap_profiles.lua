@@ -4,8 +4,14 @@
 return {
   -- Пример профиля
   {
-    name = "api",
+    name = "oauth",
     dir = "cmd/oauth",
+    env = { DEV_MODE = "1", LOG_LEVEL = "debug" },
+    args = {},
+  },
+  {
+    name = "api",
+    dir = "cmd/api",
     env = { DEV_MODE = "1", LOG_LEVEL = "debug" },
     args = {},
   },
