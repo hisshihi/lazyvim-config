@@ -98,7 +98,10 @@ return {
             vim.cmd("GoIfErr")
           end)
           if not ok then
-            vim.notify("GoIfErr: ошибка генерации или некорректный контекст", vim.log.levels.WARN)
+            vim.notify(
+              "GoIfErr: ошибка генерации или некорректный контекст",
+              vim.log.levels.WARN
+            )
           end
         end,
         ft = "go",
