@@ -4,8 +4,6 @@ return {
   { "iamcco/markdown-preview.nvim", enabled = false },
   -- автозакрытие HTML/JSX-тегов
   { "windwp/nvim-ts-autotag", enabled = false },
-  -- запасная тема, используется catppuccin
-  { "folke/tokyonight.nvim", enabled = false },
   -- автоустановка DAP-адаптеров через Mason (delve уже стоит отдельно)
   { "jay-babu/mason-nvim-dap.nvim", enabled = false },
 }
