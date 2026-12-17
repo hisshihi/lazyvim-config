@@ -51,6 +51,10 @@ return {
             "--path-mode=abs",
             root and vim.fs.dirname(filename) or filename,
           }
+          local config = tools.lint_config(bufnr)
+          if config then
+            vim.list_extend(linter.args, { "--config", config })
+          end
           return linter
         end,
       },

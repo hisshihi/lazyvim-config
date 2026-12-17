@@ -21,6 +21,21 @@ function M.module_path(bufnr)
   end
 end
 
+function M.lint_config(bufnr)
+  local name = vim.api.nvim_buf_get_name(bufnr)
+  local dir = name ~= "" and vim.fs.dirname(name) or nil
+  while dir do
+    for _, filename in ipairs({ ".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json" }) do
+      local path = dir .. "/" .. filename
+      if vim.uv.fs_stat(path) then
+        return path
+      end
+    end
+    local parent = vim.fs.dirname(dir)
+    dir = parent ~= dir and parent or nil
+  end
+end
+
 function M.command(bufnr)
   local dir = M.module_root(bufnr)
   while dir do

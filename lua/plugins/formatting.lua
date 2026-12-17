@@ -4,15 +4,8 @@ return {
     opts = {
       formatters_by_ft = {
         go = function(bufnr)
-          if
-            require("config.go_tools").module_root(bufnr)
-            and vim.fs.root(bufnr, {
-              ".golangci.yml",
-              ".golangci.yaml",
-              ".golangci.toml",
-              ".golangci.json",
-            })
-          then
+          local tools = require("config.go_tools")
+          if tools.module_root(bufnr) and tools.lint_config(bufnr) then
             return { "golangci_project" }
           end
           return { "goimports", "gofumpt" }
@@ -23,7 +16,9 @@ return {
           command = function(_, ctx)
             return require("config.go_tools").command(ctx.buf)
           end,
-          args = { "fmt", "--stdin" },
+          args = function(_, ctx)
+            return { "fmt", "--stdin", "--config", require("config.go_tools").lint_config(ctx.buf) }
+          end,
           stdin = true,
           cwd = function(_, ctx)
             return require("config.go_tools").module_root(ctx.buf)
