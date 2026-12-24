@@ -10,12 +10,76 @@ local function run_task(command)
   Snacks.terminal(command, { cwd = root })
 end
 
+local function insert_if_err()
+  local row = vim.api.nvim_win_get_cursor(0)[1]
+  local line = vim.api.nvim_get_current_line()
+  local blank = not line:find("%S")
+  -- iferr ожидает позицию в байтах с единицы в том же тексте, что и stdin.
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local pos = vim.api.nvim_buf_get_offset(0, row - 1) + #line + 1
+  if vim.fn.executable("iferr") == 0 then
+    vim.notify("iferr не найден в PATH", vim.log.levels.WARN)
+    return
+  end
+  local result = vim
+    .system({ "iferr", "-pos", tostring(pos) }, {
+      stdin = lines,
+      text = true,
+    })
+    :wait(1500)
+
+  local indent = line:match("^%s*")
+  if blank and indent == "" then
+    local previous = lines[vim.fn.prevnonblank(row)] or ""
+    indent = previous:match("^%s*") .. (previous:match("{%s*$") and "\t" or "")
+  end
+  local block = vim.split(vim.trim(result.stdout or ""), "\n")
+  if result.code ~= 0 or #block < 3 then
+    -- В незавершённой функции Go-парсер может не разобрать файл.
+    local parser = vim.treesitter.get_parser(0, "go")
+    local tree = parser and parser:parse()[1]
+    local node = tree and tree:root():named_descendant_for_range(row - 1, 0, row - 1, 0)
+    while node and node:type() ~= "block" do
+      node = node:parent()
+    end
+    if not node then
+      vim.notify(
+        "iferr: " .. vim.trim(result.stderr or "выберите строку в функции"),
+        vim.log.levels.WARN
+      )
+      return
+    end
+    block = { "if err != nil {", "\t", "}" }
+  end
+  for i, part in ipairs(block) do
+    block[i] = indent .. part
+  end
+  local start = blank and row - 1 or row
+  vim.api.nvim_buf_set_lines(0, start, row, false, block)
+  vim.api.nvim_win_set_cursor(0, { start + 2, #indent + 1 })
+end
+
+local function go_code_action()
+  if not vim.api.nvim_buf_get_name(0):match("_test%.go$") then
+    return vim.lsp.buf.code_action()
+  end
+  -- gopls предлагает запуск тестов только при явном запросе source.test.
+  vim.lsp.buf.code_action({
+    context = { only = { "quickfix", "refactor", "source", "gopls", "source.test" } },
+  })
+end
+
 return {
   {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
-        gopls = { mason = false }, -- gopls из ~/go/bin, не через Mason
+        gopls = {
+          mason = false, -- gopls из ~/go/bin, не через Mason
+          keys = {
+            { "<leader>ca", go_code_action, mode = { "n", "x" }, desc = "Code Action", has = "codeAction" },
+          },
+        },
       },
     },
   },
@@ -95,22 +159,7 @@ return {
     keys = {
       { "<leader>cj", "<cmd>GoTagAdd json<cr>", ft = "go", desc = "Go: add json tags" },
       { "<leader>cJ", "<cmd>GoTagRm json<cr>", ft = "go", desc = "Go: remove json tags" },
-      {
-        "<leader>ce",
-        function()
-          local ok, err = pcall(function()
-            vim.cmd("GoIfErr")
-          end)
-          if not ok then
-            vim.notify(
-              "GoIfErr: ошибка генерации или некорректный контекст",
-              vim.log.levels.WARN
-            )
-          end
-        end,
-        ft = "go",
-        desc = "Go: if err != nil",
-      },
+      { "<leader>ce", insert_if_err, ft = "go", desc = "Go: if err != nil" },
       { "<leader>cI", ":GoImpl ", ft = "go", desc = "Go: implement interface" },
       { "<leader>cG", "<cmd>GoTestAdd<cr>", ft = "go", desc = "Go: generate test for func" },
     },

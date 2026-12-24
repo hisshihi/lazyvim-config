@@ -10,6 +10,10 @@ return {
         ["<C-y>"] = { "accept", "fallback" },
       },
       completion = {
+        accept = {
+          create_undo_point = true,
+          auto_brackets = { enabled = true },
+        },
         trigger = {
           show_on_blocked_trigger_characters = function()
             if require("config.sql").in_sql() then
@@ -24,7 +28,6 @@ return {
           end,
         },
       },
-      debounce = { wait_ms = 75 },
       sources = {
         providers = {
           go_sql = { name = "PostgreSQL", module = "config.sql_source" },
@@ -34,10 +37,6 @@ return {
             return require("config.sql").in_sql() and { "go_sql" } or { "lsp", "snippets" }
           end,
         },
-      },
-      accept = {
-        create_undo_point = true,
-        auto_brackets = { enabled = true },
       },
       fuzzy = {
         sorts = function()
@@ -63,5 +62,21 @@ return {
       },
       signature = { enabled = true },
     },
+  },
+  {
+    "saghen/blink.cmp",
+    opts = function(_, opts)
+      if vim.fn.has("nvim-0.13") == 1 and opts.snippets.preset == "default" then
+        -- В 0.13 Neovim сам ведёт стек сниппетов. Без явного preset LazyVim
+        -- не подменяет expand обёрткой, которая восстанавливает внешний сниппет.
+        opts.snippets.preset = nil
+        opts.snippets.expand = function(body)
+          if vim.bo.filetype == "go" then
+            return vim.snippet.expand(body)
+          end
+          return LazyVim.cmp.expand(body)
+        end
+      end
+    end,
   },
 }
