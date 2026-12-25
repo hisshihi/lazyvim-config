@@ -10,6 +10,60 @@ local function run_task(command)
   Snacks.terminal(command, { cwd = root })
 end
 
+local function modify_json_tags(action)
+  vim.treesitter.get_parser(0, "go"):parse()
+  local node = vim.treesitter.get_node({ ignore_injections = true })
+  while node and node:type() ~= "struct_type" do
+    if node:type() == "type_spec" or node:type() == "type_alias" then
+      node = node:field("type")[1]
+      break
+    end
+    if node:type() == "type_declaration" and node:named_child_count() == 1 then
+      node = node:named_child(0):field("type")[1]
+      break
+    end
+    node = node:parent()
+  end
+  if not node or node:type() ~= "struct_type" then
+    vim.notify("Поставьте курсор на Go-структуру или её поле", vim.log.levels.WARN)
+    return
+  end
+  if vim.fn.executable("gomodifytags") == 0 then
+    vim.notify("gomodifytags не найден в PATH", vim.log.levels.WARN)
+    return
+  end
+
+  -- Обрабатываем только выбранную структуру. В JSON-режиме gomodifytags
+  -- может обрезать результат, если однострочная структура стала многострочной.
+  local prefix = "package p\n\ntype T "
+  local source = prefix .. vim.treesitter.get_node_text(node, 0) .. "\n"
+  local result = vim
+    .system({ "gomodifytags", "-modified", "-file", "buffer.go", "-all", action, "json" }, {
+      stdin = ("buffer.go\n%d\n%s"):format(#source, source),
+      text = true,
+    })
+    :wait(3000)
+  local output = vim.trim(result.stdout or "")
+  if result.code ~= 0 or not vim.startswith(output, prefix .. "struct") or not vim.endswith(output, "}") then
+    local message = vim.trim(result.stderr or "")
+    vim.notify(
+      "gomodifytags: " .. (message ~= "" and message or "не удалось обновить теги"),
+      vim.log.levels.ERROR
+    )
+    return
+  end
+
+  local first, col, last, end_col = node:range()
+  local indent = vim.fn.getline(first + 1):match("^%s*")
+  local lines = vim.split(output:sub(#prefix + 1), "\n")
+  for i = 2, #lines do
+    if lines[i] ~= "" then
+      lines[i] = indent .. lines[i]:gsub("%s+$", "")
+    end
+  end
+  vim.api.nvim_buf_set_text(0, first, col, last, end_col, lines)
+end
+
 local function insert_if_err()
   local row = vim.api.nvim_win_get_cursor(0)[1]
   local line = vim.api.nvim_get_current_line()
@@ -157,8 +211,22 @@ return {
     ft = "go",
     opts = {},
     keys = {
-      { "<leader>cj", "<cmd>GoTagAdd json<cr>", ft = "go", desc = "Go: add json tags" },
-      { "<leader>cJ", "<cmd>GoTagRm json<cr>", ft = "go", desc = "Go: remove json tags" },
+      {
+        "<leader>cj",
+        function()
+          modify_json_tags("-add-tags")
+        end,
+        ft = "go",
+        desc = "Go: add json tags",
+      },
+      {
+        "<leader>cJ",
+        function()
+          modify_json_tags("-remove-tags")
+        end,
+        ft = "go",
+        desc = "Go: remove json tags",
+      },
       { "<leader>ce", insert_if_err, ft = "go", desc = "Go: if err != nil" },
       { "<leader>cI", ":GoImpl ", ft = "go", desc = "Go: implement interface" },
       { "<leader>cG", "<cmd>GoTestAdd<cr>", ft = "go", desc = "Go: generate test for func" },
